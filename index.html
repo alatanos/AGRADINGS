@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agradings | Професионален Дневник</title>
+    <link rel="icon" href="https://fav.farm/💎" />
+    <link href="https://fonts.googleapis.com/css?family=Open+Sans:400,600&subset=all" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { font-family: 'Open Sans', sans-serif; background-color: #f0f2f5; }
+        .navbar { background-color: #2D5F8B !important; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+        .card { border: none; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .student-item { cursor: pointer; border-radius: 10px !important; margin-bottom: 5px; border: none; font-weight: 600; display: flex; justify-content: space-between; align-items: center; transition: 0.2s; }
+        .active-student { background-color: #2D5F8B !important; color: white !important; }
+        .avg-badge { font-size: 1.1rem; padding: 10px 20px; border-radius: 50px; font-weight: bold; box-shadow: 0 3px 6px rgba(0,0,0,0.1); }
+        .btn-classroom { background-color: #00897B; color: white; font-weight: bold; border-radius: 8px; }
+        .review-card { border-left: 5px solid #FFC107; background-color: #fffdf5; padding: 15px; border-radius: 8px; margin-top: 10px; position: relative; }
+        .delete-btn { color: #dc3545; cursor: pointer; opacity: 0.5; transition: 0.3s; padding: 5px; }
+        .delete-btn:hover { opacity: 1; transform: scale(1.2); }
+        .history-item { border-bottom: 1px solid #eee; padding: 12px 0; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark p-3 mb-4">
+    <div class="container d-flex justify-content-between align-items-center">
+        <span class="navbar-brand fw-bold text-uppercase tracking-wider">💎 AGRADINGS Portal</span>
+        <a href="https://classroom.google.com" target="_blank" class="btn btn-classroom">
+            <i class="fas fa-graduation-cap me-2"></i> Google Classroom
+        </a>
+    </div>
+</nav>
+
+<div class="container">
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card p-3 shadow-sm">
+                <h5 class="fw-bold mb-3 text-secondary"><i class="fas fa-users me-2"></i> Ученици</h5>
+                <div class="input-group mb-3">
+                    <input type="text" id="studentName" class="form-control" placeholder="Име на ученик...">
+                    <button onclick="addStudent()" class="btn btn-success"><i class="fas fa-plus"></i></button>
+                </div>
+                <div id="studentList" class="list-group"></div>
+            </div>
+        </div>
+
+        <div class="col-md-8">
+            <div id="mainView" style="display:none;">
+                <div class="card p-4">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h2 id="displayStudentName" class="fw-bold text-primary mb-1"></h2>
+                            <span class="text-muted small uppercase"><i class="fas fa-id-card me-1"></i> Електронен картон</span>
+                        </div>
+                        <div id="avgContainer"></div>
+                    </div>
+                    <hr>
+                    <div class="row g-3">
+                        <div class="col-md-6 border-end">
+                            <h6 class="fw-bold text-secondary"><i class="fas fa-plus-circle me-1 text-primary"></i> Добави оценка</h6>
+                            <input type="text" id="subject" class="form-control mb-2" placeholder="Предмет (напр. Математика)">
+                            <input type="number" id="mark" class="form-control mb-2" placeholder="Оценка (2-6)" min="2" max="6">
+                            <button onclick="addGrade()" class="btn btn-primary w-100 fw-bold">ЗАПИШИ ОЦЕНКА</button>
+                        </div>
+                        <div class="col-md-6">
+                            <h6 class="fw-bold text-secondary"><i class="fas fa-pen-fancy me-1 text-warning"></i> Напиши отзив</h6>
+                            <textarea id="review" class="form-control mb-2" rows="2" placeholder="Напиши забележка или похвала..."></textarea>
+                            <button onclick="addReview()" class="btn btn-warning w-100 fw-bold text-white">ДОБАВИ ОТЗИВ</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card p-4">
+                    <h5 class="fw-bold mb-3"><i class="fas fa-stream me-2 text-muted"></i> Дневник на активността</h5>
+                    <div id="history"></div>
+                </div>
+            </div>
+            
+            <div id="welcome" class="card p-5 text-center shadow-sm">
+                <i class="fas fa-book-reader fa-4x mb-3 text-primary opacity-25"></i>
+                <h4 class="fw-bold text-secondary">Добре дошли в Agradings</h4>
+                <p class="text-muted">Изберете ученик от левия панел, за да започнете работа с неговия успех и отзиви.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('agradings_v_final')) || {};
+    let current = null;
+
+    function save() { localStorage.setItem('agradings_v_final', JSON.stringify(db)); }
+
+    function addStudent() {
+        let name = document.getElementById('studentName').value.trim();
+        if (name && !db[name]) {
+            db[name] = { grades: [], reviews: [] };
+            save(); renderStudents();
+            document.getElementById('studentName').value = '';
+        }
+    }
+
+    function deleteStudent(name, event) {
+        event.stopPropagation();
+        if (confirm(`Сигурен ли си, че искаш да премахнеш ${name} от системата?`)) {
+            delete db[name];
+            if (current === name) {
+                current = null;
+                document.getElementById('mainView').style.display = 'none';
+                document.getElementById('welcome').style.display = 'block';
+            }
+            save(); renderStudents();
+        }
+    }
+
+    function selectStudent(name) {
+        current = name;
+        document.getElementById('mainView').style.display = 'block';
+        document.getElementById('welcome').style.display = 'none';
+        document.getElementById('displayStudentName').innerText = name;
+        renderHistory(); renderStudents();
+    }
+
+    function addGrade() {
+        let sub = document.getElementById('subject').value;
+        let val = parseFloat(document.getElementById('mark').value);
+        if (current && sub && val >= 2 && val <= 6) {
+            db[current].grades.push({ id: Date.now(), sub, val, date: new Date().toLocaleDateString() });
+            save(); renderHistory();
+            document.getElementById('subject').value = '';
+            document.getElementById('mark').value = '';
+        }
+    }
+
+    function deleteGrade(id) {
+        db[current].grades = db[current].grades.filter(g => g.id !== id);
+        save(); renderHistory();
+    }
+
+    function addReview() {
+        let text = document.getElementById('review').value.trim();
+        if (current && text) {
+            db[current].reviews.push({ id: Date.now(), text, date: new Date().toLocaleDateString() });
+            save(); renderHistory();
+            document.getElementById('review').value = '';
+        }
+    }
+
+    function deleteReview(id) {
+        db[current].reviews = db[current].reviews.filter(r => r.id !== id);
+        save(); renderHistory();
+    }
+
+    function calculateAverage() {
+        if (!current || !db[current].grades.length) return 0;
+        let sum = db[current].grades.reduce((a, b) => a + b.val, 0);
+        return (sum / db[current].grades.length).toFixed(2);
+    }
+
+    function renderStudents() {
+        let html = '';
+        for (let name in db) {
+            let active = name === current ? 'active-student' : '';
+            html += `
+                <div onclick="selectStudent('${name}')" class="list-group-item list-group-item-action student-item ${active}">
+                    <span><i class="fas fa-user-graduate me-2"></i> ${name}</span>
+                    <i class="fas fa-trash-alt delete-btn" onclick="deleteStudent('${name}', event)"></i>
+                </div>`;
+        }
+        document.getElementById('studentList').innerHTML = html;
+    }
+
+    function renderHistory() {
+        let html = '';
+        let avg = calculateAverage();
+        
+        // Автоматично оцветяване на успеха
+        let colorClass = "bg-secondary";
+        if (avg >= 5.50) colorClass = "bg-success";
+        else if (avg >= 4.50) colorClass = "bg-primary";
+        else if (avg >= 3.50) colorClass = "bg-warning text-dark";
+        else if (avg > 0) colorClass = "bg-danger";
+
+        document.getElementById('avgContainer').innerHTML = 
+            avg > 0 ? `<span class="badge ${colorClass} avg-badge">СРЕДЕН УСПЕХ: ${avg}</span>` : '';
+
+        // Оценки
+        db[current].grades.forEach(g => {
+            html += `
+                <div class="history-item">
+                    <span><strong>${g.sub}</strong> <small class="text-muted ms-2">${g.date}</small></span>
+                    <div>
+                        <span class="badge bg-light text-dark border me-3 fs-6">${g.val}</span>
+                        <i class="fas fa-times-circle delete-btn" onclick="deleteGrade(${g.id})"></i>
+                    </div>
+                </div>`;
+        });
+
+        // Отзиви
+        db[current].reviews.forEach(r => {
+            html += `
+                <div class="review-card">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <strong class="text-warning"><i class="fas fa-comment-dots me-1"></i> Отзив:</strong>
+                        <i class="fas fa-trash delete-btn" style="font-size: 0.8rem;" onclick="deleteReview(${r.id})"></i>
+                    </div>
+                    <p class="mb-1">${r.text}</p>
+                    <small class="text-muted" style="font-size: 0.7rem;">${r.date}</small>
+                </div>`;
+        });
+
+        document.getElementById('history').innerHTML = html || '<p class="text-center text-muted p-4">Няма въведени данни.</p>';
+    }
+
+    renderStudents();
+</script>
+
+</body>
+</html>
